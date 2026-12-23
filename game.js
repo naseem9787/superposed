@@ -533,10 +533,11 @@
   function newRound() {
     Object.assign(D, { s: QE.zero(2), plays: 0, sel: null, first: null, over: false, hands: [[draw(), draw(), draw()], [draw(), draw(), draw()]] });
     D.board = Board($('dcards'), $('dlinks'), DCFG, 2, {});
-    dsay(`${NAMES[who()]} starts`, 'Pick a card from your hand, then tap a qubit.');
+    const last = NAMES[1 - D.starter], why = D.round === 1 ? 'A coin toss decided.' : `${last} lost the last round, so ${last} gets the final say.`;
+    dsay(`${NAMES[who()]} starts, ${last} plays the last card`, `${why} Pick a card from your hand, then tap a qubit.`);
     drender(false);
   }
-  function newMatch() { D.score = [0, 0]; D.round = 1; D.starter = 0; newRound(); }
+  function newMatch() { D.score = [0, 0]; D.round = 1; D.starter = Math.random() < 0.5 ? 0 : 1; newRound(); }
   function drender(fx = true) {
     D.board.update(D.s, fx);
     $('dcards').classList.toggle('pickable', D.sel !== null);
@@ -583,9 +584,9 @@
     while (i < 3 && r >= pr[i]) { r -= pr[i]; i++; }
     const b0 = i & 1, b1 = (i >> 1) & 1, w = b0 === b1 ? 0 : 1;
     D.s = QE.run(2, [...(b0 ? ['x0'] : []), ...(b1 ? ['x1'] : [])]);
-    D.score[w]++; D.over = true;
+    D.score[w]++; D.over = true; D.winner = w;
     const end = D.score[w] === 2;
-    dsay(`q0 said ${b0}, q1 said ${b1}: ${w ? 'different' : 'a match'}`, `${NAMES[w]} wins the round.${end ? ` ${NAMES[w]} wins the match ${D.score[w]} to ${D.score[1 - w]}.` : ''} Checking made both glasses pick an answer.`);
+    dsay(`q0 said ${b0}, q1 said ${b1}: ${w ? 'different' : 'a match'}`, `${NAMES[w]} wins the round.${end ? ` ${NAMES[w]} wins the match ${D.score[w]} to ${D.score[1 - w]}.` : ''} Checking made both glasses pick an answer.${end ? '' : ` Next round ${NAMES[1 - w]} plays the last card.`}`);
     drender();
   }
 
@@ -657,7 +658,7 @@
   $('hand').addEventListener('click', e => { const b = e.target.closest('.gate'); if (b) dcard(+b.dataset.i); });
   $('dcards').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) dqubit(+b.dataset.q); });
   $('measure').onclick = measure;
-  $('nextRound').onclick = () => { D.round++; D.starter = 1 - D.starter; newRound(); };
+  $('nextRound').onclick = () => { D.round++; D.starter = D.winner; newRound(); };
   $('newMatch').onclick = newMatch;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') ['winOver', 'runOver', 'gateOver'].forEach(id => { $(id).hidden = true; }); });
   document.addEventListener('visibilitychange', () => heroRun(!document.hidden && ['', '#home'].includes(location.hash)));
