@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superposed prototype</title>
+<meta name="claude:search" content="Superposed is a playable quantum computing puzzle game. Qubits are drawn as glasses of light; players press gates such as X, H, S, CX and SWAP to make the water match dashed goal lines. It has a guided two-minute tutorial, a gate guide where every gate can be tried, 24 puzzles in five rooms, a circuit view with Qiskit code, and a two-player Qubit Duel. Similar to Hello Quantum style educational qubit puzzles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbfa,#0d0e10);--panel:light-dark(#f0f0ed,#16171a);--card:light-dark(#fff,#1c1d21);
+--ink:light-dark(#121316,#f0f0ee);--muted:light-dark(#5b5e65,#9da0a7);--line:light-dark(#dadad5,#2c2e33);
+--liq:light-dark(#2d5bff,#5d8bff);--liq2:light-dark(#8eacff,#3456c8);--red:light-dark(#d63a3a,#ff6b6b);--glass:light-dark(#f6f7fb,#111318);
+--night:#0b0d12;--wave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='8'%3E%3Cpath d='M0 8V4Q10 0 20 4T40 4V8Z'/%3E%3C/svg%3E")}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand,.gl,.qn{font-family:"Space Grotesk",Inter,sans-serif}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 12px;letter-spacing:-.01em}
+h3{font-size:18px;margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--liq);outline-offset:2px}
+[hidden]{display:none!important}
+.band{padding:clamp(28px,5vw,64px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.small{font-size:14px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:500;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.main{background:var(--liq);border-color:var(--liq);color:#fff}
+.btn.big{min-height:52px;padding:10px 22px;font-size:17px}
+.btn:disabled{opacity:.4;cursor:default}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px max(4vw,16px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{font-size:21px;font-weight:700;display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand svg{width:22px;height:28px}
+nav{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}
+nav a{padding:9px 12px;border-radius:8px;font-weight:500;text-decoration:none;font-size:15px}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+
+/* glasses, shared */
+.wins{display:flex;gap:10px}
+.win{display:flex;flex-direction:column;align-items:center;gap:6px}
+.glass{position:relative;width:var(--gw,46px);height:var(--gh,150px);border:2px solid var(--ink);border-top:0;border-radius:3px 3px 18px 18px;background:var(--glass);overflow:hidden}
+.glass:after{content:"";position:absolute;top:10px;bottom:16px;left:6px;width:5px;border-radius:3px;background:#fff;opacity:.3;z-index:5}
+.liq{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--liq);transition:height .7s cubic-bezier(.3,1.35,.5,1)}
+.liq:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 55%,rgb(0 0 0/.12))}
+.wave{position:absolute;left:0;top:-7px;width:calc(100% + 40px);height:8px;background:var(--liq);-webkit-mask:var(--wave) repeat-x;mask:var(--wave) repeat-x;-webkit-mask-size:40px 8px;mask-size:40px 8px;animation:wave 2.6s linear infinite}
+.liq.empty .wave{display:none}
+@keyframes wave{to{transform:translateX(-40px)}}
+.ghost{position:absolute;left:0;right:0;bottom:0;height:0;border-top:2px solid var(--liq);background:color-mix(in srgb,var(--liq) 20%,transparent);opacity:0;z-index:3;transition:height .25s,opacity .2s}
+.ghost.on{opacity:1}
+.mark{position:absolute;left:-3px;right:-3px;border-top:2px dashed var(--ink);z-index:4;transform:translateY(1px)}
+.bub{position:absolute;bottom:6px;width:7px;height:7px;border-radius:50%;border:1.5px solid #fff;opacity:.85;z-index:2;animation:bub 1.2s ease-out forwards}
+@keyframes bub{to{transform:translateY(-120px) scale(.6);opacity:0}}
+.cap{text-align:center;line-height:1.2}
+.cap b{display:block;font-family:"Space Grotesk",sans-serif;font-size:16px}
+.cap em{font-style:normal;font-size:13px;color:var(--muted)}
+.win.ok .glass{border-color:var(--liq);box-shadow:0 0 0 4px color-mix(in srgb,var(--liq) 22%,transparent)}
+.win.ok .mark{border-top-color:var(--liq)}
+.win.ok .cap b{color:var(--liq)}
+.cards{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,2vw,24px)}
+.card{position:relative;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;transition:border-color .2s,transform .2s,box-shadow .2s;cursor:default}
+.card .qn{font-weight:600;font-size:16px}
+.pickable .card{cursor:pointer;border-color:var(--liq2)}
+.pickable .card:hover{transform:translateY(-3px);border-color:var(--liq)}
+.card.picked{border-color:var(--liq);box-shadow:0 0 0 4px color-mix(in srgb,var(--liq) 25%,transparent)}
+.card.picked:after{content:"control";position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:var(--liq);color:#fff;font-size:12px;font-weight:600;padding:1px 8px;border-radius:6px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:18px}
+.link{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px 10px;transition:border-color .2s}
+.link.ok{border-color:var(--liq);box-shadow:0 0 0 3px color-mix(in srgb,var(--liq) 18%,transparent)}
+.link svg{width:100%;height:48px;display:block;overflow:visible}
+.link circle{fill:var(--ink)}
+.rope{fill:none;stroke-linecap:round;transition:d .6s cubic-bezier(.3,1.35,.5,1),stroke .3s,stroke-width .3s}
+.link p{margin:0;font-size:14px;display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap}
+.link .lw{color:var(--muted)}
+.link .lg{color:var(--muted);font-size:13px}
+.gl{font-weight:700}
+
+/* hero */
+.hero{background:var(--night);color:#eef0f5;--card:#161921;--ink:#eef0f5;--line:#2a2e38;--muted:#9aa1ad;--glass:#0f1218;--liq:#5d8bff;--liq2:#2f55d6}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+.hero p.lead{font-size:clamp(17px,1.6vw,19px);color:#c9cdd6;max-width:34em;margin:16px 0 24px}
+.hero .btn{background:#161921;border-color:#2a2e38}
+.hero .btn.main{background:#5d8bff;border-color:#5d8bff;color:#0b0d12}
+.stage{background:radial-gradient(120% 90% at 50% 0%,#18223d 0%,#0e1119 60%);border:1px solid #232838;border-radius:20px;padding:clamp(16px,2.5vw,28px)}
+.stage .glass{--gh:130px;--gw:42px}
+.stepchips{display:flex;gap:8px;justify-content:center;margin:16px 0 6px}
+.stepchips span{font-family:"Space Grotesk",sans-serif;font-weight:700;border:2px solid #2a2e38;border-radius:10px;padding:6px 12px;color:#9aa1ad;transition:all .25s}
+.stepchips span.on{border-color:#5d8bff;color:#0b0d12;background:#5d8bff}
+.herocap{text-align:center;min-height:3em;margin:6px 0 0;color:#c9cdd6}
+
+/* how it works */
+.how .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:820px){.how .grid3{grid-template-columns:minmax(0,1fr)}}
+.how article{background:var(--panel);border-radius:16px;padding:22px}
+.how article p{margin:8px 0 0}
+.how .vis{height:150px;display:flex;align-items:flex-end;justify-content:center;gap:14px;margin-bottom:14px}
+.how .glass{--gh:110px;--gw:38px}
+.chipg{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:22px;border:2px solid var(--ink);border-radius:12px;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:var(--card)}
+.roomsprev{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:20px}
+
+/* rooms view */
+.roomgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:20px}
+.room{background:var(--panel);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.room .num{font-size:14px;color:var(--muted)}
+.room p{margin:0;color:var(--muted)}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--liq)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-width:54px;height:58px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:600;line-height:1;padding:0 8px}
+.chip:hover{border-color:var(--ink)}
+.chip small{display:flex;gap:1px;margin-top:6px}
+.chip small i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--liq)}
+.chip small i.f{background:var(--liq)}
+.room.tut{background:var(--night);color:#eef0f5}
+.room.tut p{color:#c9cdd6}
+
+/* play */
+.pbar{position:sticky;top:var(--hh,61px);z-index:15;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(4vw,16px);border-bottom:1px solid var(--line);font-size:15px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px)}
+.pdots{display:flex;flex-wrap:wrap;gap:6px}
+.pdots button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:15px;font-family:"Space Grotesk",sans-serif}
+.pdots button:hover{border-color:var(--ink)}
+.pdots button.done{border-color:var(--liq);color:var(--liq)}
+.pdots button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:700px){.pbar{gap:4px 8px;padding:6px 12px}.pbar>.btn{display:none}.pbar .crumb{width:100%;font-size:13px}.pbar .sp{margin-left:0;width:100%;justify-content:space-between;flex-wrap:nowrap}.pbar .sp .btn{min-width:44px;padding:6px 10px;font-size:20px}.pbar .lbl{display:none}.pdots{flex-wrap:nowrap;gap:4px}.pdots button{width:36px;height:36px}}
+select{font:inherit;font-size:16px;width:100%;min-height:44px;margin:6px 0 8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.plist{display:grid;gap:2px}
+.plist button{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:2px solid transparent;border-radius:10px;background:none;text-align:left;font-size:15px}
+.plist button:hover{background:var(--card)}
+.plist button[aria-current=true]{background:var(--card);border-color:var(--ink);font-weight:600}
+.plist small{display:flex;gap:2px;flex:none}
+.plist small i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--liq)}
+.plist small i.f{background:var(--liq)}
+.pbar .crumb{color:var(--muted)}
+.pbar .sp{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pgrid{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 56px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px}
+@media(max-width:940px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+.title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px}
+.title h1{font-size:clamp(30px,4vw,44px)}
+.meta{display:flex;gap:16px;color:var(--muted);font-size:15px;align-items:center}
+.meta b{color:var(--ink);font-size:18px;font-family:"Space Grotesk",sans-serif}
+.goals{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.goals li{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:6px 14px 6px 8px;font-size:14px;transition:background .3s}
+.goals i{width:18px;height:18px;border-radius:50%;border:2px solid var(--muted);flex:none;display:grid;place-items:center}
+.goals li.ok{background:color-mix(in srgb,var(--liq) 16%,var(--panel))}
+.goals li.ok i{background:var(--liq);border-color:var(--liq)}
+.goals li.ok i:after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.newgate{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;border:2px solid var(--liq);border-radius:14px;padding:10px 14px}
+.newgate .gl{font-size:22px;width:46px;height:46px;border-radius:10px;background:var(--liq);color:#fff;display:grid;place-items:center}
+.newgate p{margin:0;flex:1 1 220px}
+.bench{margin-top:16px;background:var(--panel);border-radius:20px;padding:clamp(14px,2.5vw,28px)}
+.legend{margin:16px 0 0;font-size:13px;color:var(--muted);text-align:center}
+.explain{display:flex;align-items:center;gap:14px;margin:16px 0 12px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);min-height:76px}
+.explain .gl{flex:none;width:50px;height:50px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:var(--ink);color:var(--bg)}
+.explain .gl.idle{background:var(--panel);color:var(--muted)}
+.explain div{flex:1}
+.explain b{display:block}
+.explain p{margin:2px 0 0;font-size:15px;color:var(--muted)}
+.explain.warn{border-color:var(--red)}
+.explain.warn b{color:var(--red)}
+.gates{display:flex;flex-wrap:wrap;gap:10px}
+.gate{min-width:84px;min-height:64px;border:2px solid var(--ink);background:var(--card);border-radius:12px;padding:6px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;transition:transform .15s}
+.gate:hover{transform:translateY(-2px)}
+.gate .gl{font-size:22px}
+.gate .gd{font-size:13px;color:var(--muted);margin-top:4px}
+.gate[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.gate[aria-pressed=true] .gd{color:inherit;opacity:.75}
+.tools{margin-top:12px}
+.strip{margin-top:18px;border:1px solid var(--line);border-radius:14px;overflow-x:auto;background:var(--card)}
+.strip svg{display:block}
+.step{cursor:pointer}
+.step:hover rect,.step.on rect{fill:color-mix(in srgb,var(--liq) 20%,var(--card))}
+aside section{background:var(--panel);border-radius:16px;padding:18px;margin-bottom:14px}
+aside h3{margin-bottom:6px}
+aside p{margin:0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;line-height:1.5;margin:10px 0;overflow-x:auto}
+details summary{cursor:pointer;font-weight:600;min-height:32px;font-family:"Space Grotesk",sans-serif;font-size:18px}
+
+/* learn */
+.primer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 40px}
+@media(max-width:820px){.primer{grid-template-columns:minmax(0,1fr)}}
+.primer article{background:var(--panel);border-radius:16px;padding:20px}
+.primer .vis{display:flex;justify-content:center;gap:14px;margin-bottom:12px}
+.primer .glass{--gh:96px;--gw:34px}
+.gategrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:16px}
+.gcard{background:var(--panel);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.gh{display:flex;gap:14px;align-items:flex-start}
+.gh .gl{flex:none;width:58px;height:58px;border-radius:14px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:24px}
+.gh p{margin:4px 0 0}
+.ana{margin:0;color:var(--muted)}
+.trybench{background:var(--bg);border-radius:14px;padding:14px}
+.trybench .glass{--gh:96px;--gw:34px}
+.trybench .links{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.said{margin:0;min-height:3em;font-size:15px}
+.tip{margin:0;font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+
+/* overlays */
+.over{position:fixed;inset:0;background:rgb(5 7 12/.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.dlg{background:var(--bg);border-radius:20px;padding:26px;width:min(560px,100%);max-height:90vh;overflow:auto;animation:pop .35s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+.dlg h2{font-size:32px}
+.bigstars{display:flex;gap:8px;margin:4px 0 12px}
+.bigstars svg{width:46px;height:46px;animation:star .5s cubic-bezier(.3,1.6,.5,1) both}
+.bigstars svg:nth-child(2){animation-delay:.15s}.bigstars svg:nth-child(3){animation-delay:.3s}
+@keyframes star{from{transform:scale(0) rotate(-40deg)}}
+.solchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+.solchips span{background:var(--panel);border-radius:8px;padding:4px 10px;font-size:14px}
+.hist{display:grid;gap:6px;margin:14px 0}
+.bar{display:grid;grid-template-columns:3.5em minmax(0,1fr) 3.5em;align-items:center;gap:8px;font-size:14px}
+.bar code{font-size:15px}
+.bar div{height:24px;border-radius:6px;background:var(--panel);overflow:hidden}
+.bar div i{display:block;height:100%;background:var(--liq);transition:width .5s}
+label.tog{display:flex;align-items:center;gap:8px;min-height:44px}
+label.tog input{width:20px;height:20px;accent-color:var(--liq)}
+.sheet .dlg{width:min(620px,100%)}
+
+/* tutorial coach */
+.coach{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(640px,calc(100% - 24px));background:var(--night);color:#eef0f5;border-radius:18px;padding:18px 20px;z-index:70;box-shadow:0 12px 40px rgb(0 0 0/.35);animation:up .35s ease-out}
+@keyframes up{from{transform:translate(-50%,20px);opacity:0}}
+.coach .cn{font-size:13px;color:#9aa1ad;margin:0}
+.coach h3{font-size:20px;margin:2px 0 4px}
+.coach p.cb{margin:0 0 12px;color:#d6d9e0}
+.coach .nudge{color:#ff9b9b;margin:-4px 0 10px;font-size:15px}
+.coach .btn{background:#161921;border-color:#2a2e38;color:#eef0f5}
+.coach .btn.main{background:#5d8bff;border-color:#5d8bff;color:#0b0d12}
+.coach .dots{display:flex;gap:4px;margin-left:auto}
+.coach .dots i{width:7px;height:7px;border-radius:50%;background:#2f3442}
+.coach .dots i.on{background:#5d8bff}
+.spot{position:relative;z-index:60!important;box-shadow:0 0 0 4px #5d8bff,0 0 0 100vmax rgb(5 7 12/.55)!important;border-radius:14px}
+body.coaching{padding-bottom:220px}
+
+/* duel */
+.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pl{border:2px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--card)}
+.pl.turn{border-color:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 18%,transparent)}
+.pl.a{color:var(--liq)}.pl.b{color:var(--red)}
+.pl b{font-size:34px;font-family:"Space Grotesk",sans-serif;display:block;line-height:1.1}
+.pl span{color:var(--ink);font-size:14px}
+.meter{height:16px;border-radius:8px;background:var(--red);overflow:hidden;margin:10px 0 4px}
+.meter i{display:block;height:100%;background:var(--liq);transition:width .5s}
+.hand .gate{min-width:104px;min-height:80px}
+@media(max-width:520px){.glass,.stage .glass,.trybench .glass{--gw:32px;--gh:118px}.card{padding:10px}.wins{gap:6px}.cards{gap:8px}.bench,.stage{padding:12px}.gate{min-width:72px}.explain{gap:10px;padding:10px}.explain .btn{width:100%}.explain{flex-wrap:wrap}}
+footer{border-top:1px solid var(--line);padding:24px max(5vw,16px);color:var(--muted);font-size:14px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><svg viewBox="0 0 22 28" aria-hidden="true"><path d="M2 1v20a6 6 0 0 0 6 6h6a6 6 0 0 0 6-6V1" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 13h14v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#2d5bff"/></svg>Superposed</a>
+  <nav aria-label="Main"><a href="#rooms" data-v="rooms">Rooms</a><a href="#learn" data-v="learn">Learn the gates</a><a href="#duel" data-v="duel">Qubit Duel</a></nav>
+</header>
+
+<!-- HOME -->
+<section id="v-home" class="view">
+  <div class="hero band"><div class="in">
+    <div>
+      <h1>Learn quantum computing by filling glasses of light</h1>
+      <p class="lead">Every qubit is a glass. Its water is the chance of reading 1. Press gates to move the water until it matches the dashed line. No maths, and every solution is a real quantum program.</p>
+      <div class="row"><a class="btn main big" href="#tutorial">Start the 2-minute tutorial</a><a class="btn big" href="#rooms">Choose a room</a></div>
+      <p class="small" style="color:#9aa1ad;margin-top:14px">24 puzzles in 5 rooms · a guide to every gate · a two-player duel</p>
+    </div>
+    <div class="stage" aria-label="Live demo: making two entangled qubits">
+      <div class="cards" id="heroCards"></div>
+      <div class="links" id="heroLinks"></div>
+      <div class="stepchips" aria-hidden="true"><span data-s="1">H on q0</span><span data-s="2">CX q0 to q1</span></div>
+      <p class="herocap" id="heroCap" aria-live="polite"></p>
+    </div>
+  </div></div>
+
+  <div class="band how"><div class="in">
+    <h2>How to play, in three ideas</h2>
+    <div class="grid3">
+      <article>
+        <div class="vis">
+          <div class="win"><span class="glass"><span class="liq empty" style="height:0"><i class="wave"></i></span></span><span class="cap"><b>Empty</b><em>always 0</em></span></div>
+          <div class="win"><span class="glass"><span class="liq" style="height:50%"><i class="wave"></i></span></span><span class="cap"><b>Half</b><em>coin toss</em></span></div>
+          <div class="win"><span class="glass"><span class="liq" style="height:100%"><i class="wave"></i></span></span><span class="cap"><b>Full</b><em>always 1</em></span></div>
+        </div>
+        <h3>1. Read the glass</h3>
+        <p>When you check a qubit it says 0 or 1. The water shows the chance of 1: empty means never, full means always, half means a coin toss.</p>
+      </article>
+      <article>
+        <div class="vis" style="align-items:center"><span class="chipg">X</span><span class="chipg">H</span><span class="chipg">CX</span></div>
+        <h3>2. Press a gate</h3>
+        <p>You can't pour water. You press gates, and each one does one simple thing: X flips a glass, H makes a coin toss, CX ties two qubits together.</p>
+      </article>
+      <article>
+        <div class="vis">
+          <div class="win ok"><span class="glass"><span class="liq" style="height:100%"><i class="wave"></i></span><span class="mark" style="bottom:100%"></span></span><span class="cap"><b>Matched</b><em>goal reached</em></span></div>
+          <div class="win"><span class="glass"><span class="liq empty" style="height:0"><i class="wave"></i></span><span class="mark" style="bottom:50%"></span></span><span class="cap"><b>Not yet</b><em>goal: half</em></span></div>
+        </div>
+        <h3>3. Match the dashed line</h3>
+        <p>Each puzzle draws a dashed goal line on some glasses. Reach every line in as few gates as you can for three stars.</p>
+      </article>
+    </div>
+  </div></div>
+
+  <div class="band" style="background:var(--panel)"><div class="in">
+    <h2>Five rooms, one idea each</h2>
+    <p class="small">The lab's power surge scrambled every qubit. Each room you repair teaches one quantum idea.</p>
+    <div class="roomsprev" id="roomsPrev"></div>
+    <div class="row" style="margin-top:20px"><a class="btn main" href="#tutorial">Start with the tutorial</a><a class="btn" href="#learn">Learn the gates first</a></div>
+  </div></div>
+  <footer>Superposed prototype, built by the club. Gameplay runs in your browser on a small quantum simulator; puzzles are real Qiskit circuits.</footer>
+</section>
+
+<!-- ROOMS -->
+<section id="v-rooms" class="view band" hidden><div class="in">
+  <h1>Rooms</h1>
+  <p class="small">All rooms are unlocked in this prototype. Stars are saved in this browser.</p>
+  <div class="roomgrid" id="roomGrid"></div>
+</div></section>
+
+<!-- PLAY -->
+<section id="v-play" class="view" hidden>
+  <div class="pbar" id="pbar">
+    <a href="#rooms" class="btn">All rooms</a>
+    <span class="crumb" id="crumb"></span>
+    <span class="sp"><button class="btn" id="prev" aria-label="Previous puzzle">&#8249;<span class="lbl"> Previous</span></button><span class="pdots" id="pdots" aria-label="Puzzles in this room"></span><button class="btn" id="nextP" aria-label="Next puzzle"><span class="lbl">Next </span>&#8250;</button></span>
+  </div>
+  <div class="pgrid">
+    <main>
+      <div class="title"><h1 id="title">Loading</h1><div class="meta"><span>Moves <b id="moves">0</b></span><span>Par <b id="par">0</b></span><span id="best"></span></div></div>
+      <ul class="goals" id="goalsRow" aria-label="Goals"></ul>
+      <div class="newgate" id="newGate" hidden></div>
+      <div class="bench" id="bench">
+        <div class="cards" id="cards"></div>
+        <div class="links" id="links"></div>
+        <p class="legend">Water = chance of reading 1 when checked. Dashed line = goal. Pick a gate, then hover a qubit to preview.</p>
+      </div>
+      <div class="explain" id="explain" aria-live="polite"><span class="gl idle" id="exG">?</span><div><b id="exT"></b><p id="exP"></p></div><button class="btn" id="exMore" hidden>See it in action</button></div>
+      <div class="gates" id="gates" aria-label="Gates"></div>
+      <div class="row tools" id="tools">
+        <button class="btn" id="undo">Undo</button>
+        <button class="btn" id="reset">Start over</button>
+        <button class="btn" id="hint">Hint (costs a star)</button>
+        <button class="btn main" id="run">Run it 1,024 times</button>
+      </div>
+      <div class="strip" id="strip"></div>
+      <p class="small">Your circuit. Hover or tap a gate in it to see the board at that moment.</p>
+    </main>
+    <aside>
+      <section id="navSec"><h3>Puzzles</h3><select id="roomSel" aria-label="Choose a room"></select><div class="plist" id="plist"></div></section>
+      <section><h3>Lab note</h3><p id="note"></p></section>
+      <section id="gateInfo"><h3>Gates in this puzzle</h3><div id="gateList"></div></section>
+      <section><details><summary>Qiskit code</summary><p class="small">The same circuit as real code. Run it on your computer with Qiskit installed.</p><pre id="code"></pre><button class="btn" id="copy">Copy code</button></details></section>
+    </aside>
+  </div>
+</section>
+
+<!-- LEARN -->
+<section id="v-learn" class="view band" hidden><div class="in">
+  <h1>Learn the gates</h1>
+  <p class="small" style="font-size:17px;max-width:44em">Three ideas to start, then every gate with a small bench to try it on. Pick a starting state, press Apply, and watch what moves.</p>
+  <div class="primer">
+    <article>
+      <div class="vis">
+        <div class="win"><span class="glass"><span class="liq empty" style="height:0"><i class="wave"></i></span></span><span class="cap"><b>0%</b><em>always 0</em></span></div>
+        <div class="win"><span class="glass"><span class="liq" style="height:50%"><i class="wave"></i></span></span><span class="cap"><b>50%</b><em>coin toss</em></span></div>
+        <div class="win"><span class="glass"><span class="liq" style="height:100%"><i class="wave"></i></span></span><span class="cap"><b>100%</b><em>always 1</em></span></div>
+      </div>
+      <h3>The water is a chance</h3>
+      <p>A qubit gives 0 or 1 when checked. The water level is the chance of getting 1.</p>
+    </article>
+    <article>
+      <div class="vis">
+        <div class="win"><span class="glass"><span class="liq" style="height:100%"><i class="wave"></i></span></span><span class="cap"><b>Z</b><em>always 1</em></span></div>
+        <div class="win"><span class="glass"><span class="liq" style="height:50%"><i class="wave"></i></span></span><span class="cap"><b>X</b><em>coin toss</em></span></div>
+      </div>
+      <h3>Two ways to check</h3>
+      <p>Each qubit can be checked the Z way or the X way, never both. When one glass is sure, the other is always a coin toss. Room 3 adds a third glass, Y.</p>
+    </article>
+    <article>
+      <div class="vis" style="height:136px;align-items:center">
+        <svg viewBox="0 0 200 104" style="width:100%;max-width:240px" aria-hidden="true"><path d="M14 14 Q100 14 186 14" fill="none" stroke="var(--liq)" stroke-width="5" stroke-linecap="round"/><text x="100" y="34" text-anchor="middle" font-size="12" fill="var(--muted)">always agree</text><path d="M14 52 Q100 112 186 52" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 7" stroke-linecap="round"/><text x="100" y="100" text-anchor="middle" font-size="12" fill="var(--muted)">unrelated</text><circle cx="14" cy="14" r="7" fill="var(--ink)"/><circle cx="186" cy="14" r="7" fill="var(--ink)"/><circle cx="14" cy="52" r="7" fill="var(--ink)"/><circle cx="186" cy="52" r="7" fill="var(--ink)"/></svg>
+      </div>
+      <h3>Ropes show matching</h3>
+      <p>A rope between two qubits shows if their answers match. Tight and blue: always the same. Red: always opposite. Slack: unrelated.</p>
+    </article>
+  </div>
+  <h2>Every gate</h2>
+  <div class="gategrid" id="gateGrid"></div>
+</div></section>
+
+<!-- DUEL -->
+<section id="v-duel" class="view" hidden>
+  <div class="pgrid">
+    <main>
+      <div class="title"><h1>Qubit Duel</h1><div class="meta" id="dround"></div></div>
+      <p class="small" style="font-size:16px;margin:8px 0 0">Two players, one screen. Blue wants the qubits to match when checked, red wants them different.</p>
+      <div class="bench"><div class="cards" id="dcards"></div><div class="links" id="dlinks"></div></div>
+      <div class="explain" id="dexplain" aria-live="polite"><span class="gl idle" id="dG">?</span><div><b id="dT"></b><p id="dP"></p></div></div>
+      <div class="gates hand" id="hand" aria-label="Your cards"></div>
+      <div class="row tools"><button class="btn main" id="measure" hidden>Check both qubits</button><button class="btn main" id="nextRound" hidden>Next round</button><button class="btn" id="newMatch">New match</button></div>
+    </main>
+    <aside>
+      <section>
+        <div class="players"><div class="pl a" id="pA"><span>Blue: match</span><b id="sA">0</b></div><div class="pl b" id="pB"><span>Red: differ</span><b id="sB">0</b></div></div>
+        <div class="meter"><i id="meter"></i></div>
+        <p class="small" id="meterText"></p>
+      </section>
+      <section><h3>How to play</h3><p>Take turns playing one gate card. After 3 cards each, both qubits are checked. Blue scores if they match, red if they differ. First to 2 rounds wins.</p><p class="small" style="margin-top:8px">Tip: a sure answer can be flipped by one X at the last moment. Tie the qubits early, scramble late.</p></section>
+    </aside>
+  </div>
+</section>
+
+<!-- overlays -->
+<div class="over" id="winOver" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="winH">
+  <h2 id="winH">Solved</h2><div class="bigstars" id="winStars"></div><p id="winText" style="margin:0"></p>
+  <div class="solchips" id="winSol"></div>
+  <div class="row"><button class="btn main" id="next">Next puzzle</button><button class="btn" id="winRun">Run it 1,024 times</button><button class="btn" id="stay">Stay here</button></div>
+</div></div>
+
+<div class="over" id="runOver" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="runH">
+  <h2 id="runH">1,024 checks</h2>
+  <p class="small">The circuit ran 1,024 times and every qubit was checked the Z way, as Qiskit does by default. Each row is one possible answer, highest qubit first, so q0 is the rightmost digit.</p>
+  <label class="tog"><input type="checkbox" id="noise"> Add toy noise, a little more per gate, like real chips</label>
+  <div class="hist" id="hist"></div>
+  <p class="small">Simulated in your browser. The full game sends this to Qiskit Aer or IBM Quantum hardware.</p>
+  <div class="row"><button class="btn" id="again">Run again</button><button class="btn main" id="closeRun">Close</button></div>
+</div></div>
+
+<div class="over sheet" id="gateOver" hidden><div class="dlg" role="dialog" aria-modal="true" aria-label="Gate guide">
+  <div id="gateSheet"></div>
+  <div class="row" style="margin-top:14px"><button class="btn main" id="closeGate">Back to the puzzle</button></div>
+</div></div>
+
+<div class="coach" id="coach" hidden role="dialog" aria-live="polite" aria-label="Tutorial">
+  <p class="cn" id="cN"></p><h3 id="cT"></h3><p class="cb" id="cB"></p><p class="nudge" id="cNudge" hidden></p>
+  <div class="row"><button class="btn main" id="cNext">Next</button><button class="btn" id="cSkip">Skip tutorial</button><span class="dots" id="cDots"></span></div>
+</div>
+
+<script src="engine.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
