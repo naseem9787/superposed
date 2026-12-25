@@ -1,6 +1,6 @@
 // Superposed puzzle set. Targets: 'Z0' = chance q0's Z glass reads 1,
 // 'ZZ01' = chance q0 and q1 agree when both are read in Z.
-// par is the shortest solution, checked by test.js.
+// par is the shortest solution, checked by tools/check-levels.js.
 (function (root) {
   const ROOMS = [
     {
